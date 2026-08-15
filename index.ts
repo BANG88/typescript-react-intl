@@ -39,8 +39,8 @@ export interface Message {
 
 // This is the only JSX element we can extract messages from:
 type ElementName = "FormattedMessage" | string;
-// These are the two methods we can extract messages from:
-type MethodName = "defineMessages" | "formatMessage";
+// These are the three methods we can extract messages from:
+type MethodName = "defineMessage" | "defineMessages" | "formatMessage";
 // MessageExtracter defines a function type which can extract zero or more
 // valid Messages from an ObjectLiteralExpression:
 type MessageExtracter = (obj: ts.ObjectLiteralExpression) => Message[];
@@ -108,7 +108,8 @@ function extractMessagesForFormatMessage(
     if (
       ts.isPropertyAssignment(p) &&
       (ts.isIdentifier(p.name) || ts.isLiteralExpression(p.name)) &&
-      ts.isStringLiteral(p.initializer)
+      (ts.isStringLiteral(p.initializer) ||
+        ts.isNoSubstitutionTemplateLiteral(p.initializer))
     ) {
       copyIfMessageKey(msg, p.name.text, p.initializer.text);
     }
@@ -220,6 +221,12 @@ function main(
     extractMessagesForDefineMessages,
   );
 
+  const dmSingular = findMethodCallsWithName(
+    sourceFile,
+    "defineMessage",
+    extractMessagesForFormatMessage,
+  );
+
   // TODO formatMessage might not be the initializer for a VarDecl
   // eg console.log(formatMessage(...))
   const fm = findMethodCallsWithName(
@@ -237,7 +244,7 @@ function main(
     results.push(...jsxMessages);
   });
 
-  return results.concat(dm).concat(fm);
+  return results.concat(dm).concat(dmSingular).concat(fm);
 }
 
 /**
